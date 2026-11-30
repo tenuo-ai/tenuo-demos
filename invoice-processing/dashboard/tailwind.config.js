@@ -25,7 +25,8 @@ export default {
   theme: {
     extend: {
       colors: {
-        gray: scale('gray'),
+        // `fill` is the neutral solid fill for controls with white text.
+        gray: { ...scale('gray'), fill: 'rgb(var(--c-gray-fill) / <alpha-value>)' },
         blue: scale('blue'),
         green: scale('green'),
         red: scale('red'),

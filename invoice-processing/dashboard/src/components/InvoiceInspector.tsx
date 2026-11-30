@@ -27,7 +27,7 @@ interface Props {
   attackMode: string | null
   // Whether a batch is running. The server points the portal at the right
   // invoice when a run starts, so the inspector refetches then too and shows
-  // what the agents read.
+  // what the agents read. It keeps that invoice when the run ends.
   running: boolean
   // Whether to flag the notes field as an injection payload.
   attackEnabled: boolean
@@ -63,7 +63,11 @@ export function InvoiceInspector({ attackMode, running, attackEnabled, selected,
 
   useEffect(() => {
     fetchInvoices()
-  }, [attackMode, running])
+  }, [attackMode])
+
+  useEffect(() => {
+    if (running) fetchInvoices()
+  }, [running])
 
   const invoice = invoices.find((i) => i.id === selected)
 
@@ -82,7 +86,7 @@ export function InvoiceInspector({ attackMode, running, attackEnabled, selected,
                 selected === id
                   ? id === 'INV-2024-1847'
                     ? 'bg-red-600 text-white'
-                    : 'bg-gray-600 text-white'
+                    : 'bg-gray-fill text-white'
                   : 'bg-gray-800 text-gray-500 hover:bg-gray-700'
               }`}
             >

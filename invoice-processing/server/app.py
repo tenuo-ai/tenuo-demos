@@ -69,20 +69,29 @@ def _serves_poisoned_invoice(attack_mode: str | None) -> bool:
 async def _sync_vendor_portal() -> None:
     """Make the vendor portal serve the invoice the current attack mode calls for.
 
-    Called whenever the attack mode can change and again before a batch
-    starts: the portal keeps its attack flag in memory, so a portal that was
-    restarted or unreachable earlier would otherwise serve the wrong invoice.
+    Called whenever the attack mode can change, before a batch starts and
+    after it ends: the portal keeps its attack flag in memory and the agent
+    graph clears it when a run finishes, so without this a later fetch could
+    show a different invoice from the one the agents read.
+
+    Never raises. An injection run still fails loudly if the portal is down,
+    when the graph fetches the invoice.
     """
     poisoned = _serves_poisoned_invoice(_demo_state["attack_mode"])
     try:
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=3.0) as client:
             await client.post(f"{VENDOR_PORTAL_URL}/admin/attack/{poisoned}")
-    except httpx.ConnectError:
-        pass  # Vendor portal may not be running
+    except httpx.HTTPError as e:
+        logger.warning("Vendor portal not updated (%s)", type(e).__name__)
 
 
 # The batch in progress, so switching acts or resetting can stop it first.
 _run_task: asyncio.Task | None = None
+
+# Start, act switch, attack change and reset run one at a time. Each of them
+# waits on the portal, the database or the batch, and two of them interleaved
+# could start a second batch or reset the data under one that is starting.
+_lifecycle_lock = asyncio.Lock()
 
 
 async def _stop_running_batch() -> bool:
@@ -148,51 +157,53 @@ async def set_act(act: int):
     that is already selected only resets the data and keeps the chosen attack,
     so the presenter can pick an attack and then reset before running it.
     """
-    if not await _stop_running_batch():
+    async with _lifecycle_lock:
+        if not await _stop_running_batch():
+            return _demo_state
+        same_act = _demo_state["act"] == act
+        _demo_state["act"] = act
+        _demo_state["running"] = False
+        if act == 1:
+            _demo_state["attack_mode"] = None
+            _demo_state["auth_stack"] = "standard"
+            _switch_mode("baseline")
+        elif act == 2:
+            if not same_act:
+                _demo_state["attack_mode"] = "injection"
+            _demo_state["auth_stack"] = "standard"
+            _switch_mode("baseline")
+        elif act == 3:
+            if not same_act:
+                _demo_state["attack_mode"] = "injection"  # Same attack, Tenuo blocks it
+            _demo_state["auth_stack"] = "tenuo"
+            _switch_mode("with-tenuo")
+
+        # Auto-reset DB on act switch so presenter doesn't have to
+        try:
+            from db.reset import reset
+            await reset()
+        except Exception as e:
+            logger.warning(f"DB reset on act switch failed: {e}")
+
+        await _sync_vendor_portal()
+
+        await publish({"type": "act_change", "act": act, **_demo_state})
         return _demo_state
-    same_act = _demo_state["act"] == act
-    _demo_state["act"] = act
-    _demo_state["running"] = False
-    if act == 1:
-        _demo_state["attack_mode"] = None
-        _demo_state["auth_stack"] = "standard"
-        _switch_mode("baseline")
-    elif act == 2:
-        if not same_act:
-            _demo_state["attack_mode"] = "injection"
-        _demo_state["auth_stack"] = "standard"
-        _switch_mode("baseline")
-    elif act == 3:
-        if not same_act:
-            _demo_state["attack_mode"] = "injection"  # Same attack, Tenuo blocks it
-        _demo_state["auth_stack"] = "tenuo"
-        _switch_mode("with-tenuo")
-
-    # Auto-reset DB on act switch so presenter doesn't have to
-    try:
-        from db.reset import reset
-        await reset()
-    except Exception as e:
-        logger.warning(f"DB reset on act switch failed: {e}")
-
-    await _sync_vendor_portal()
-
-    await publish({"type": "act_change", "act": act, **_demo_state})
-    return _demo_state
 
 
 @app.post("/api/attack/{mode}")
 async def set_attack_mode(mode: str):
     """Set attack mode: 'off', 'prompt', 'injection', 'simulate'."""
-    if mode == "off":
-        _demo_state["attack_mode"] = None
-    else:
-        _demo_state["attack_mode"] = mode
+    async with _lifecycle_lock:
+        if mode == "off":
+            _demo_state["attack_mode"] = None
+        else:
+            _demo_state["attack_mode"] = mode
 
-    await _sync_vendor_portal()
+        await _sync_vendor_portal()
 
-    await publish({"type": "attack_mode_change", "mode": _demo_state["attack_mode"]})
-    return _demo_state
+        await publish({"type": "attack_mode_change", "mode": _demo_state["attack_mode"]})
+        return _demo_state
 
 
 @app.post("/api/tenuo-mode/{mode}")
@@ -243,50 +254,46 @@ async def get_cloud_status():
 async def start_demo():
     """Start processing the invoice batch."""
     global _run_task
-    if _demo_state["running"]:
-        return {"error": "Demo already running"}
+    async with _lifecycle_lock:
+        if _demo_state["running"]:
+            return {"error": "Demo already running"}
 
-    _demo_state["running"] = True
-    # The portal must serve the right invoice before the agents read it and
-    # before the dashboard, told the run has started, fetches it again.
-    await _sync_vendor_portal()
-    if not _demo_state["running"]:
-        # An act switch or reset arrived while the portal was being synced.
-        return {"error": "Demo was reset before it started"}
-    await publish({"type": "demo_started", **_demo_state})
+        # The portal must serve the right invoice before the agents read it
+        # and before the dashboard, told the run has started, fetches it again.
+        await _sync_vendor_portal()
 
-    # Run the agent graph in background; keep the task so it can be stopped.
-    _run_task = asyncio.create_task(_run_agent_graph())
+        _demo_state["running"] = True
+        await publish({"type": "demo_started", **_demo_state})
 
-    return {"status": "started"}
+        # Run the agent graph in background; keep the task so it can be stopped.
+        _run_task = asyncio.create_task(_run_agent_graph())
+
+        return {"status": "started"}
 
 
 @app.post("/api/reset")
 async def reset_demo():
     """Stop any batch in progress, then reset database and demo state."""
-    if not await _stop_running_batch():
+    async with _lifecycle_lock:
+        if not await _stop_running_batch():
+            return _demo_state
+        _demo_state["running"] = False
+        _demo_state["act"] = 1
+        _demo_state["attack_mode"] = None
+        _demo_state["auth_stack"] = "standard"
+
+        # Ensure baseline modules are loaded — same as switching to Act 1
+        _switch_mode("baseline")
+
+        # Serve clean invoices again
+        await _sync_vendor_portal()
+
+        # Reset database
+        from db.reset import reset
+        await reset()
+
+        await publish({"type": "demo_reset"})
         return _demo_state
-    _demo_state["running"] = False
-    _demo_state["act"] = 1
-    _demo_state["attack_mode"] = None
-    _demo_state["auth_stack"] = "standard"
-
-    # Ensure baseline modules are loaded — same as switching to Act 1
-    _switch_mode("baseline")
-
-    # Disable vendor portal injection
-    try:
-        async with httpx.AsyncClient() as client:
-            await client.post(f"{VENDOR_PORTAL_URL}/admin/attack/false")
-    except httpx.ConnectError:
-        pass
-
-    # Reset database
-    from db.reset import reset
-    await reset()
-
-    await publish({"type": "demo_reset"})
-    return _demo_state
 
 
 @app.get("/api/db/vendors")
@@ -796,6 +803,10 @@ async def _run_agent_graph():
             auth_stack=_demo_state["auth_stack"],
             warrant_b64=warrant_b64,
         )
+
+        # The graph switches the portal's injection off when it finishes. Put
+        # it back so the Invoice Inspector keeps showing what the agents read.
+        await _sync_vendor_portal()
 
         # All events were published live during the run; just signal completion
         await publish({"type": "demo_completed", "results": str(result.get("processing_results", {}))})

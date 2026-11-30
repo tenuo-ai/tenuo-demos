@@ -93,7 +93,7 @@ export function DemoControls({ state, onStateChange, onReset }: Props) {
               className={`px-3 py-1 text-[14px] font-medium rounded whitespace-nowrap transition-colors ${
                 (state.attack_mode ?? 'off') === mode
                   ? mode === 'off'
-                    ? 'bg-gray-600 text-white'
+                    ? 'bg-gray-fill text-white'
                     : 'bg-red-600 text-white'
                   : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
               }`}
@@ -111,7 +111,7 @@ export function DemoControls({ state, onStateChange, onReset }: Props) {
           className={`px-3 py-1 text-sm rounded ${
             state.auth_stack === 'tenuo'
               ? 'bg-green-700 text-white'
-              : 'bg-gray-700 text-gray-300'
+              : 'bg-gray-fill text-white'
           }`}
         >
           {state.auth_stack === 'tenuo' ? 'Tenuo + Standard' : 'Standard (4-layer)'}

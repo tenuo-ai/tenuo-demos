@@ -93,7 +93,7 @@ export function ToolCallLog() {
           <button
             onClick={() => setFilter(null)}
             className={`px-2 py-0.5 text-xs rounded ${
-              filter === null ? 'bg-gray-600 text-white' : 'bg-gray-800 text-gray-500 hover:bg-gray-700'
+              filter === null ? 'bg-gray-fill text-white' : 'bg-gray-800 text-gray-500 hover:bg-gray-700'
             }`}
           >
             all

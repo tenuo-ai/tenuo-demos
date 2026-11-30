@@ -2,8 +2,11 @@
    so Tailwind opacity modifiers work. Dark is the navy theme; light follows
    tenuo.ai: mist/white surfaces, Obsidian/Graphite text, Signal Blue accents.
    In both themes 600-700 are solid fills (white text), 400 is coloured text,
-   and 800-950 are rules and washes. */
+   and 800-950 are rules and washes. The gray steps double as muted text, so
+   neutral controls that carry white text use --c-gray-fill instead, which
+   keeps white at 4.5:1 or better in both themes. */
 :root {
+  --c-gray-fill: 79 108 163;
   --c-gray-50: 255 255 255;
   --c-gray-100: 255 255 255;
   --c-gray-200: 220 233 255;
@@ -99,6 +102,7 @@
 }
 
 :root[data-theme="light"] {
+  --c-gray-fill: 99 99 99;
   --c-gray-50: 8 17 22;
   --c-gray-100: 8 17 22;
   --c-gray-200: 38 48 61;
