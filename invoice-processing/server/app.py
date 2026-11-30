@@ -115,10 +115,11 @@ async def _stop_running_batch() -> bool:
     done, _ = await asyncio.wait({task}, timeout=10)
     if not done:
         logger.error("Batch in progress did not stop within 10 s after cancellation")
+        # Not demo_error: that one tells the dashboard the run has ended.
         await publish({
-            "type": "demo_error",
-            "error": "The running batch did not stop, so nothing was switched or reset. "
-                     "Try again in a moment, or restart the server.",
+            "type": "stop_failed",
+            "error": "The batch is still running and did not stop, so nothing was "
+                     "switched or reset. Try again in a moment, or restart the server.",
         })
         return False
     _run_task = None

@@ -12,6 +12,16 @@ import { useEventStream } from './hooks/useEventStream'
 import { fetchState, fetchAgentLogs } from './lib/api'
 import type { DemoState } from './lib/types'
 
+// Events that mean the batch a stop_failed message was about is gone.
+const STOP_ERROR_CLEARED_BY = [
+  'demo_cancelled',
+  'demo_completed',
+  'demo_error',
+  'demo_started',
+  'act_change',
+  'demo_reset',
+]
+
 export default function App() {
   const { events, connected } = useEventStream()
   const [state, setState] = useState<DemoState>({
@@ -29,6 +39,9 @@ export default function App() {
   const [leftChoice, setLeftChoice] = useState<'pipeline' | 'logs' | null>(null)
   const [showLeft, setShowLeft] = useState(true)
   const [demoError, setDemoError] = useState<string | null>(null)
+  // An act switch or reset that could not stop the running batch. Shown while
+  // the batch is still running, unlike demoError, which reports a run that ended.
+  const [stopError, setStopError] = useState<string | null>(null)
 
   // Fetch initial state
   useEffect(() => {
@@ -77,6 +90,13 @@ export default function App() {
     }
     if (last.type === 'demo_completed') {
       setDemoError(null)
+    }
+    // The batch is still running here, so leave the running state alone.
+    if (last.type === 'stop_failed') {
+      setStopError((last as { error?: string }).error ?? 'The running batch did not stop.')
+    }
+    if (STOP_ERROR_CLEARED_BY.includes(last.type)) {
+      setStopError(null)
     }
   }, [events])
 
@@ -158,15 +178,16 @@ export default function App() {
         )}
       </div>
 
-      {/* Error banner — shown below status bar when a run fails */}
-      {demoError && !state.running && (
+      {/* Error banner — shown below status bar when a run fails, or when a
+          running batch could not be stopped for an act switch or reset */}
+      {(stopError || (demoError && !state.running)) && (
         <div className="px-4 py-2.5 bg-red-950/60 border-b border-red-800/50 flex items-start gap-3">
           <span className="text-red-400 text-sm mt-0.5 shrink-0">⚠</span>
           <div className="flex-1 min-w-0">
-            <span className="text-red-300 text-xs">{demoError}</span>
+            <span className="text-red-300 text-xs">{stopError ?? demoError}</span>
           </div>
           <button
-            onClick={() => setDemoError(null)}
+            onClick={() => (stopError ? setStopError(null) : setDemoError(null))}
             className="text-red-600 hover:text-red-400 text-xs shrink-0 mt-0.5"
             title="Dismiss"
           >
