@@ -196,6 +196,7 @@ export default function App() {
             <>
               <InvoiceInspector
                 attackMode={state.attack_mode}
+                running={state.running}
                 attackEnabled={false}
                 selected={selectedInvoice}
                 onSelect={setSelectedInvoice}
@@ -227,6 +228,7 @@ export default function App() {
             <>
               <InvoiceInspector
                 attackMode={state.attack_mode}
+                running={state.running}
                 attackEnabled={state.attack_mode === 'injection'}
                 selected={selectedInvoice}
                 onSelect={setSelectedInvoice}

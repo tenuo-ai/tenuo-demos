@@ -190,6 +190,12 @@ export function ToolCallLog() {
                   {log.content}
                 </div>
               )}
+
+              {log.event_type === 'warrant_minted' && (
+                <div className="mt-1 text-blue-300">
+                  {log.content}
+                </div>
+              )}
             </div>
           )
         })}

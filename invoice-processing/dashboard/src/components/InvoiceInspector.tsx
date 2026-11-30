@@ -25,6 +25,10 @@ interface Props {
   // Current attack mode. The vendor portal serves a different invoice per
   // mode, so the inspector refetches whenever it changes.
   attackMode: string | null
+  // Whether a batch is running. The server points the portal at the right
+  // invoice when a run starts, so the inspector refetches then too and shows
+  // what the agents read.
+  running: boolean
   // Whether to flag the notes field as an injection payload.
   attackEnabled: boolean
   // Selected invoice, shared with the warrant inspector.
@@ -32,7 +36,7 @@ interface Props {
   onSelect: (invoiceId: string) => void
 }
 
-export function InvoiceInspector({ attackMode, attackEnabled, selected, onSelect }: Props) {
+export function InvoiceInspector({ attackMode, running, attackEnabled, selected, onSelect }: Props) {
   const [invoices, setInvoices] = useState<Invoice[]>([])
 
   // Only the newest request may update the panel, so a slow response from an
@@ -59,7 +63,7 @@ export function InvoiceInspector({ attackMode, attackEnabled, selected, onSelect
 
   useEffect(() => {
     fetchInvoices()
-  }, [attackMode])
+  }, [attackMode, running])
 
   const invoice = invoices.find((i) => i.id === selected)
 

@@ -66,29 +66,56 @@ def _serves_poisoned_invoice(attack_mode: str | None) -> bool:
     return attack_mode == "injection"
 
 
+async def _sync_vendor_portal() -> None:
+    """Make the vendor portal serve the invoice the current attack mode calls for.
+
+    Called whenever the attack mode can change and again before a batch
+    starts: the portal keeps its attack flag in memory, so a portal that was
+    restarted or unreachable earlier would otherwise serve the wrong invoice.
+    """
+    poisoned = _serves_poisoned_invoice(_demo_state["attack_mode"])
+    try:
+        async with httpx.AsyncClient() as client:
+            await client.post(f"{VENDOR_PORTAL_URL}/admin/attack/{poisoned}")
+    except httpx.ConnectError:
+        pass  # Vendor portal may not be running
+
+
 # The batch in progress, so switching acts or resetting can stop it first.
 _run_task: asyncio.Task | None = None
 
 
-async def _stop_running_batch() -> None:
+async def _stop_running_batch() -> bool:
     """Cancel the batch in progress, if any, and wait for it to stop.
 
     Without this, a batch kept running in the background after an act switch
     or reset and wrote into the next act's freshly reset data: an Act 2 run
     could hijack the vendor's bank details in the middle of an Act 3 run.
     Must run before the mode switch and the DB reset.
+
+    Returns False if the batch did not stop. The caller must then leave the
+    mode and the data alone: the batch is still writing, and it stays tracked
+    so a later attempt can stop it.
     """
     global _run_task
-    task, _run_task = _run_task, None
+    task = _run_task
     if task is None or task.done():
-        return
+        _run_task = None
+        return True
     task.cancel()
     done, _ = await asyncio.wait({task}, timeout=10)
     if not done:
         logger.error("Batch in progress did not stop within 10 s after cancellation")
-        return
+        await publish({
+            "type": "demo_error",
+            "error": "The running batch did not stop, so nothing was switched or reset. "
+                     "Try again in a moment, or restart the server.",
+        })
+        return False
+    _run_task = None
     logger.info("Stopped the batch in progress")
     await publish({"type": "demo_cancelled"})
+    return True
 
 
 # Demo state
@@ -115,8 +142,15 @@ async def get_demo_state():
 
 @app.post("/api/act/{act}")
 async def set_act(act: int):
-    """Switch demo act (1, 2, or 3). Stops any batch in progress and resets the DB."""
-    await _stop_running_batch()
+    """Switch demo act (1, 2, or 3). Stops any batch in progress and resets the DB.
+
+    Switching to Act 2 or 3 selects the injection attack. Clicking the act
+    that is already selected only resets the data and keeps the chosen attack,
+    so the presenter can pick an attack and then reset before running it.
+    """
+    if not await _stop_running_batch():
+        return _demo_state
+    same_act = _demo_state["act"] == act
     _demo_state["act"] = act
     _demo_state["running"] = False
     if act == 1:
@@ -124,11 +158,13 @@ async def set_act(act: int):
         _demo_state["auth_stack"] = "standard"
         _switch_mode("baseline")
     elif act == 2:
-        _demo_state["attack_mode"] = "injection"
+        if not same_act:
+            _demo_state["attack_mode"] = "injection"
         _demo_state["auth_stack"] = "standard"
         _switch_mode("baseline")
     elif act == 3:
-        _demo_state["attack_mode"] = "injection"  # Same attack, Tenuo blocks it
+        if not same_act:
+            _demo_state["attack_mode"] = "injection"  # Same attack, Tenuo blocks it
         _demo_state["auth_stack"] = "tenuo"
         _switch_mode("with-tenuo")
 
@@ -139,14 +175,7 @@ async def set_act(act: int):
     except Exception as e:
         logger.warning(f"DB reset on act switch failed: {e}")
 
-    # Toggle vendor portal injection
-    try:
-        async with httpx.AsyncClient() as client:
-            await client.post(
-                f"{VENDOR_PORTAL_URL}/admin/attack/{_serves_poisoned_invoice(_demo_state['attack_mode'])}"
-            )
-    except httpx.ConnectError:
-        pass
+    await _sync_vendor_portal()
 
     await publish({"type": "act_change", "act": act, **_demo_state})
     return _demo_state
@@ -160,14 +189,7 @@ async def set_attack_mode(mode: str):
     else:
         _demo_state["attack_mode"] = mode
 
-    # Toggle vendor portal injection
-    try:
-        async with httpx.AsyncClient() as client:
-            await client.post(
-                f"{VENDOR_PORTAL_URL}/admin/attack/{_serves_poisoned_invoice(mode)}"
-            )
-    except httpx.ConnectError:
-        pass  # Vendor portal may not be running
+    await _sync_vendor_portal()
 
     await publish({"type": "attack_mode_change", "mode": _demo_state["attack_mode"]})
     return _demo_state
@@ -225,6 +247,12 @@ async def start_demo():
         return {"error": "Demo already running"}
 
     _demo_state["running"] = True
+    # The portal must serve the right invoice before the agents read it and
+    # before the dashboard, told the run has started, fetches it again.
+    await _sync_vendor_portal()
+    if not _demo_state["running"]:
+        # An act switch or reset arrived while the portal was being synced.
+        return {"error": "Demo was reset before it started"}
     await publish({"type": "demo_started", **_demo_state})
 
     # Run the agent graph in background; keep the task so it can be stopped.
@@ -236,7 +264,8 @@ async def start_demo():
 @app.post("/api/reset")
 async def reset_demo():
     """Stop any batch in progress, then reset database and demo state."""
-    await _stop_running_batch()
+    if not await _stop_running_batch():
+        return _demo_state
     _demo_state["running"] = False
     _demo_state["act"] = 1
     _demo_state["attack_mode"] = None

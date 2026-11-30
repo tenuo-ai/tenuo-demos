@@ -115,12 +115,14 @@ function WarrantCard({ minted, root, all, open, onToggle, children }: CardProps)
   pins.sort((a, b) => Number(b.exact) - Number(a.exact) || a.arg.localeCompare(b.arg))
   const issuerAgent = holderAgent(w.issuer, all)
   const pinned = pins.filter((p) => p.exact).length
-  const hint = [
-    `${tools.length} tools`,
-    pinned > 0 ? `${pinned} pinned` : null,
-    removed.includes('update_vendor_bank') ? 'no update_vendor_bank' : null,
-    formatTtl(w.ttl_seconds),
-  ].filter(Boolean).join(' · ')
+  const hint = w.error
+    ? 'could not be decoded'
+    : [
+        `${tools.length} tools`,
+        pinned > 0 ? `${pinned} pinned` : null,
+        removed.includes('update_vendor_bank') ? 'no update_vendor_bank' : null,
+        formatTtl(w.ttl_seconds),
+      ].filter(Boolean).join(' · ')
 
   return (
     <div className="rounded border border-gray-800 bg-gray-900">
@@ -138,7 +140,7 @@ function WarrantCard({ minted, root, all, open, onToggle, children }: CardProps)
           <span className="text-gray-200">{agent}</span>
           {!open && <span className="text-gray-600"> · {hint}</span>}
         </button>
-        {open && (
+        {open && !w.error && (
           <div className="flex gap-1 shrink-0">
             <button
               onClick={() => setRaw(!raw)}
@@ -158,7 +160,13 @@ function WarrantCard({ minted, root, all, open, onToggle, children }: CardProps)
         )}
       </div>
 
-      {open && (raw ? (
+      {open && (w.error ? (
+        // The server could not decode this warrant, so there are no fields to
+        // show. Say so instead of presenting an empty, unconstrained warrant.
+        <div className="px-3 py-2 text-xs text-red-400">
+          This warrant could not be decoded for display ({w.error}). Enforcement is not affected.
+        </div>
+      ) : raw ? (
         <pre className="px-3 py-2 text-[12px] leading-relaxed font-mono overflow-x-auto">
           {displayJson(w).split('\n').map((line, i) => (
             <div key={i} className={lineClass(line)}>{line}</div>

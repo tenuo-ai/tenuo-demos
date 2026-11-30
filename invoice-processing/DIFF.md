@@ -1,6 +1,6 @@
 # What changes to add Tenuo
 
-The complete diff between `baseline/` and `with-tenuo/`. Three agent files change, three new auth files are added, and two existing auth files get minor updates (`pipeline.py`, `tool_node.py`) to pass a shared request ID so the dashboard can group auth decisions by tool call.
+The complete diff between `baseline/` and `with-tenuo/`. Three agent files change, four new auth files are added, and two existing auth files get minor updates (`pipeline.py`, `tool_node.py`) to pass a shared request ID so the dashboard can group auth decisions by tool call.
 
 ## 1. Invoice Processor (`agents/invoice_processor.py`)
 
@@ -136,6 +136,9 @@ When the injection fires and `initiate_payment` is called with account
 bank_account: expected '7291034851', got '8847291034' — DENIED
 ```
 
-The other two new files (`auth/tenuo_integration.py` and `auth/tenuo_tool_node.py`)
-are demo plumbing — connecting to Tenuo Cloud and wiring the dashboard display.
+The other three new files (`auth/tenuo_integration.py`, `auth/tenuo_tool_node.py`
+and `auth/warrant_view.py`) are demo plumbing — connecting to Tenuo Cloud and
+wiring the dashboard display. `warrant_view.py` decodes each minted warrant for
+the dashboard's warrant inspector, and `agents/graph.py` calls its
+`log_warrant_minted` after the root is issued and after each attenuation.
 You would not write these in a typical integration.

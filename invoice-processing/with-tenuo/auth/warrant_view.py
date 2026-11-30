@@ -57,9 +57,10 @@ async def log_warrant_minted(
         decoded = describe_warrant(warrant_b64)
     except Exception as e:  # display only: a decode failure must not stop the run
         decoded = {"error": f"could not decode warrant: {type(e).__name__}"}
+    what = f"warrant for {holder_agent} ({invoice_id})" if invoice_id else "root warrant"
     await log_event(
         "finance-controller",
         "warrant_minted",
-        content=f"Minted warrant for {holder_agent}",
+        content=f"Minted {what}",
         metadata={"holder_agent": holder_agent, "invoice_id": invoice_id, "warrant": decoded},
     )

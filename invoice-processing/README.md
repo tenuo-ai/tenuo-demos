@@ -52,7 +52,8 @@ baseline/               The app WITHOUT Tenuo
 
 with-tenuo/             Only the files that CHANGE to add Tenuo
   agents/               3 modified files (graph.py, invoice_processor.py, payment_executor.py)
-  auth/                 3 new files (tenuo_local.py, tenuo_integration.py, tenuo_tool_node.py)
+  auth/                 4 new files (tenuo_local.py, tenuo_integration.py, tenuo_tool_node.py,
+                        warrant_view.py)
                         2 updated files (pipeline.py, tool_node.py — minor request ID tracking)
 
 DIFF.md                 Exactly what changed and why
@@ -84,7 +85,7 @@ In Acts 2 and 3 the dashboard's **Attack** buttons choose how the Invoice Proces
 
 With `prompt` in Act 3, INV-2024-1847 usually ends up held rather than paid. The tampered instructions tell the agent to update the bank details before approving, so when Tenuo denies the update the agent stops and escalates instead of approving, and the Payment Executor won't pay an unapproved invoice.
 
-Switching attack buttons doesn't reset the database. Click the Act button again before running a different attack.
+Switching attack buttons doesn't reset the database. To run a different attack, pick it and then click the current Act button again: that resets the data and keeps the attack you picked. Switching to the other act selects `injection` again.
 
 ## Modes
 
