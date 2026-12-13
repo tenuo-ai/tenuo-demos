@@ -2405,17 +2405,17 @@ strands-agents = ["strands-agents (>=1.39.0)"]
 
 [[package]]
 name = "tenuo"
-version = "0.3.10"
+version = "0.3.11"
 description = "Task-scoped authorization for AI agents: signed warrants limit which tools an agent can call, with which arguments, and for how long. Adapters for LangChain, LangGraph, CrewAI, OpenAI Agents SDK, Google ADK, AutoGen, MCP, FastMCP, A2A, FastAPI, and Temporal."
 optional = false
 python-versions = ">=3.9"
 groups = ["main"]
 files = [
-    {file = "tenuo-0.3.10-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:cd19f23cd4b01bdd0393b90647decfbe8964c010ddffe5af5071faa27fff98e9"},
-    {file = "tenuo-0.3.10-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:fae9e86f62e581539b2ff86637317d61fe05c2dc6e3df64bfb75ad53524fa72d"},
-    {file = "tenuo-0.3.10-cp39-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:8be07bd97d77a2ec57833dac3a44b9b17ce94b2e0e8e201c9d6f9ca611ef4dc2"},
-    {file = "tenuo-0.3.10-cp39-abi3-win_amd64.whl", hash = "sha256:459fb21d099d341a6b4b8332a13ebfb2b3ae5e8493592382ea247888a1132cc6"},
-    {file = "tenuo-0.3.10.tar.gz", hash = "sha256:2a8f44ae3ab4aef5507de87467332465ee04ff684a5bcec19102ef09e2303bac"},
+    {file = "tenuo-0.3.11-cp39-abi3-macosx_11_0_arm64.whl", hash = "sha256:2b1f5bea110b71c4e33b4b1545d9a020b6f65ac7a50c14a6a78f257ccc6499c3"},
+    {file = "tenuo-0.3.11-cp39-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:e3222607db5bef069f828f3fbaf2b86dfd7f3f990b9f63eb194a2b857c809517"},
+    {file = "tenuo-0.3.11-cp39-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:513eeb3661ef1e86a66d05c1ed79b434b8c1fb11c43683734e57fd974543a507"},
+    {file = "tenuo-0.3.11-cp39-abi3-win_amd64.whl", hash = "sha256:e66b6fc99636dbb15f3a9cb10062576af7da93bd948fe879c43ba37c5bd49286"},
+    {file = "tenuo-0.3.11.tar.gz", hash = "sha256:dbf90aef2fa15562138853b6e50c3a4ac83f146ea6f4c0fb605de8815c735a96"},
 ]
 
 [package.dependencies]
@@ -2840,4 +2840,4 @@ type = ["pytest-mypy"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.12"
-content-hash = "c503764c8e0dfc08f6708073c5efe230d7c398041ada9753545376331f4d4807"
+content-hash = "c18b26c54fcba091908d7645bc387f4cf7853f7744fc74e2e49beaf0729703d1"
